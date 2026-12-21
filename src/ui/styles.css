@@ -437,6 +437,10 @@ textarea {
   color: var(--ref-head);
 }
 
+.node-row .ic-worktree {
+  color: var(--ref-local);
+}
+
 .node-row.filtered .label {
   color: var(--fg);
   font-weight: 600;

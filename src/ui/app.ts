@@ -88,6 +88,7 @@ const detailsToggle = h('button', { class: 'tool', title: 'Show details' }, icon
 const refreshButton = h('button', { class: 'tool', title: 'Refresh' }, icon('refresh'))
 const fetchButton = h('button', { class: 'tool', title: 'Fetch all remotes' }, icon('fetch'))
 const pushButton = h('button', { class: 'tool', title: 'Push…' }, icon('push'))
+const commitButton = h('button', { class: 'tool', title: 'Commit…' }, icon('commit'))
 const statusChip = h('button', { class: 'status-chip', hidden: true })
 const tabButton = h('button', { class: 'tool', title: 'Open Git Log in an editor tab' }, icon('external'))
 
@@ -111,6 +112,7 @@ const toolbar = h(
   statusChip,
   fetchButton,
   pushButton,
+  commitButton,
   refreshButton,
   detailsToggle,
   MODE === 'panel' ? tabButton : null
@@ -481,6 +483,8 @@ function renderStatus(): void {
     .join('\n')
   pushButton.disabled = !head.branch
   pushButton.title = head.branch ? `Push ${head.branch}…` : 'Check out a branch to push it'
+  commitButton.disabled = !head.branch
+  commitButton.title = head.branch ? `Commit staged changes to ${head.branch}…` : 'Check out a branch to commit'
 }
 
 let refreshing: Promise<void> | null = null
@@ -647,7 +651,12 @@ function renderTree(): void {
             : [full]
         applyFilter({ branches: next })
       },
-      menu: (event, ref) => branchMenu(event, ref)
+      menu: (event, ref) => branchMenu(event, ref),
+      openWorktree: (worktreePath) => {
+        void api.openWorktree(repo?.root ?? '', worktreePath).then((result) => {
+          if (!result.ok) showBanner(result.reason ?? 'Could not open the worktree.', 'error')
+        })
+      }
     },
     treeSearch.value
   )
@@ -754,6 +763,14 @@ async function deleteBranch(name: string): Promise<void> {
 
 async function fetchAll(): Promise<void> {
   await act({ kind: 'fetch' }, 'Fetching…')
+}
+
+/** Commit staged changes (or all changes) with an entered message. */
+async function commitChanges(): Promise<void> {
+  if (!repo) return
+  const message = await editMessage('Commit', '', 'Commit')
+  if (!message) return
+  await act({ kind: 'commit', message, all: true }, 'Committing…')
 }
 
 async function pushBranch(): Promise<void> {
@@ -1255,6 +1272,7 @@ detailsToggle.addEventListener('click', () => {
 refreshButton.addEventListener('click', () => void refreshAll())
 fetchButton.addEventListener('click', () => void fetchAll())
 pushButton.addEventListener('click', () => void pushBranch())
+commitButton.addEventListener('click', () => void commitChanges())
 statusChip.addEventListener('click', () => {
   const hash = refs?.head.hash ?? repo?.head.hash
   if (hash) void jumpTo(hash)

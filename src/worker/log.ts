@@ -1,6 +1,7 @@
-import type { BranchRef, BranchStatus, CommitDetails, CommitRow, FileChange, LogFilter, LogPage, RefsResult } from '../shared/protocol.ts'
+import type { BranchRef, BranchStatus, CommitDetails, CommitRow, FileChange, LogFilter, LogPage, RefsResult, WorktreeInfo } from '../shared/protocol.ts'
 import type { Git } from './git.ts'
 import { operationInProgress } from './rebase.ts'
+import { readWorktrees } from './worktrees.ts'
 
 const FS = '\x1f'
 const RS = '\x1e'
@@ -132,8 +133,9 @@ export async function readStatus(git: Git): Promise<BranchStatus> {
   return { upstream: name, ahead: ahead || 0, behind: behind || 0 }
 }
 
-export async function readRefs(git: Git): Promise<RefsResult> {
-  const [refs, head, users, me, status, operation] = await Promise.all([
+export async function readRefs(git: Git, root?: string): Promise<RefsResult> {
+  const top = root ?? (await git.out(['rev-parse', '--show-toplevel'])).trim()
+  const [refs, head, users, me, status, operation, worktrees] = await Promise.all([
     git.out([
       'for-each-ref',
       '--format=%(refname)%1f%(objectname)%1f%(*objectname)%1f%(upstream:short)',
@@ -145,7 +147,8 @@ export async function readRefs(git: Git): Promise<RefsResult> {
     git.run(['log', '--branches', '--remotes', '--format=%an', '-n5000']),
     git.run(['config', 'user.name']),
     readStatus(git),
-    operationInProgress(git)
+    operationInProgress(git),
+    readWorktrees(git, top).catch(() => [] as WorktreeInfo[])
   ])
   const names = new Set<string>()
   if (users.ok) for (const name of users.stdout.split(/\r?\n/)) if (name.trim()) names.add(name.trim())
@@ -155,7 +158,8 @@ export async function readRefs(git: Git): Promise<RefsResult> {
     operation,
     ...parseRefs(refs),
     users: [...names].sort((a, b) => a.localeCompare(b)),
-    me: me.ok ? me.stdout.trim() || null : null
+    me: me.ok ? me.stdout.trim() || null : null,
+    worktrees
   }
 }
 

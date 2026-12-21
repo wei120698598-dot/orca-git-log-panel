@@ -186,6 +186,14 @@ async function perform(git: Git, action: ActionRequest): Promise<string> {
       }
       return `Deleted branch ${name}.`
     }
+    case 'commit': {
+      const message = typeof action.message === 'string' ? action.message.trim() : ''
+      if (!message) throw new Error('Commit message is empty.')
+      if (action.all) await git.out(['add', '--all'])
+      const result = await git.run(['commit', '-m', message])
+      if (!result.ok) throw new Error(lastLines(result.stderr || result.stdout, 6) || 'Commit failed.')
+      return `Committed: ${message.split(/\r?\n/)[0]}`
+    }
     case 'merge':
     case 'rebaseOnto': {
       const ref = await branchRef(git, action.ref)

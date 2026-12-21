@@ -38,6 +38,23 @@ export interface BranchStatus {
   behind: number
 }
 
+/** A git worktree of the repository. */
+export interface WorktreeInfo {
+  path: string
+  /** Short branch name, or null when detached or bare. */
+  branch: string | null
+  /** HEAD commit of this worktree. */
+  head: string | null
+  detached: boolean
+  bare: boolean
+  locked: boolean
+  prunable: boolean
+  /** This worktree is the current repository root. */
+  current: boolean
+  /** Orca has this worktree registered as a workspace. */
+  inOrca: boolean
+}
+
 export interface RefsResult {
   head: { branch: string | null; hash: string | null }
   status: BranchStatus
@@ -47,6 +64,7 @@ export interface RefsResult {
   tags: BranchRef[]
   users: string[]
   me: string | null
+  worktrees: WorktreeInfo[]
 }
 
 export interface CommitRow {
@@ -162,6 +180,7 @@ export type ActionRequest =
   | { kind: 'deleteBranch'; name: string; force?: boolean }
   | { kind: 'merge'; ref: string }
   | { kind: 'rebaseOnto'; ref: string }
+  | { kind: 'commit'; message: string; all: boolean }
 
 export interface RangeCommit {
   hash: string
@@ -228,6 +247,7 @@ declare module 'orca' {
     'action.check': { input: { root: string; kind: RewriteKind; hashes: string[] }; output: CheckResult }
     'push.check': { input: { root: string; remote?: string; remoteBranch?: string }; output: PushPlan }
     'repo.dirty': { input: { root: string }; output: { files: string[] } }
+    'worktree.open': { input: { root: string; path: string }; output: { ok: boolean; reason?: string } }
     'selection.files': { input: { root: string; hashes: string[] }; output: { files: FileChange[] } }
     'action.run': { input: { root: string; action: ActionRequest }; output: ActionResult }
     'tab.open': { input: { workspaceId?: string }; output: { ok: boolean; reason?: string } }

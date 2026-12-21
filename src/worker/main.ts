@@ -11,6 +11,7 @@ import { readFileDiff } from './diff.ts'
 import { DIFF_DIR, pickWorkspace, validDiffRequest, writeDiffAnchor } from './difftab.ts'
 import { createPatch } from './patch.ts'
 import { watchRepo, type RepoWatcher } from './watch.ts'
+import { openWorktree } from './orca-cli.ts'
 
 export const ANCHOR = '.orca-git-log.gitlog'
 
@@ -72,7 +73,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { ok: true, repo: result.repo }
   })
 
-  orca.panels.handle('repo.refs', async ({ root }) => readRefs(await gitFor(root)))
+  orca.panels.handle('repo.refs', async ({ root }) => readRefs(await gitFor(root), root))
 
   orca.panels.handle('repo.watch', async ({ root }) => {
     const git = await gitFor(root)
@@ -100,6 +101,15 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('selection.files', async ({ root, hashes }) => ({ files: await readSelectionFiles(await gitFor(root), hashes) }))
 
   orca.panels.handle('repo.dirty', async ({ root }) => ({ files: await dirtyFiles(await gitFor(root)) }))
+
+  orca.panels.handle('worktree.open', async ({ path }) => {
+    try {
+      await openWorktree(path)
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+    }
+  })
 
   orca.panels.handle('push.check', async ({ root, remote, remoteBranch }) =>
     checkPush(await gitFor(root), typeof remote === 'string' ? remote : undefined, typeof remoteBranch === 'string' ? remoteBranch : undefined)

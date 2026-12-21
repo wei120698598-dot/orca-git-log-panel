@@ -1,4 +1,4 @@
-import type { BranchRef, RefsResult } from '../shared/protocol.ts'
+import type { BranchRef, RefsResult, WorktreeInfo } from '../shared/protocol.ts'
 import { h, icon } from './dom.ts'
 import { groupRemotes } from './format.ts'
 
@@ -13,6 +13,8 @@ export interface BranchesHost {
   /** Click: show only this ref (again: show all); additive (Ctrl/Cmd+click) adds or removes it. */
   toggleFilter(full: string, additive: boolean): void
   menu(event: MouseEvent, ref: BranchRef & { kind: 'local' | 'remote' | 'tag' | 'head' }): void
+  /** Click a worktree: reveal it in Orca. */
+  openWorktree(path: string): void
 }
 
 export function renderBranches(container: HTMLElement, host: BranchesHost, query: string): void {
@@ -140,6 +142,58 @@ export function renderBranches(container: HTMLElement, host: BranchesHost, query
   const tags = refs.tags.filter((r) => matches(r.name))
   if (tags.length && group('tags', 'Tags', 0, tags.length)) {
     for (const ref of tags) leaf(ref, 'tag', ref.name, 1)
+  }
+
+  // Worktree leaves reveal the worktree in Orca on click and locate its HEAD commit on double click.
+  const worktreeLeaf = (wt: WorktreeInfo, depth: number) => {
+    const label = wt.branch ?? (wt.head ? wt.head.slice(0, 8) : wt.path)
+    rows.push(
+      h(
+        'div',
+        {
+          class: `node-row leaf${wt.current ? ' current' : ''}`,
+          style: `padding-left:${4 + depth * 14 + 16}px`,
+          role: 'treeitem',
+          title: [
+            wt.path,
+            wt.current ? 'Current worktree' : '',
+            wt.inOrca ? 'Already open in Orca' : '',
+            '',
+            'Click: open this worktree in Orca',
+            'Double-click: go to its HEAD commit'
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          onclick: (event: MouseEvent) => {
+            if (event.detail > 1) return
+            host.openWorktree(wt.path)
+          },
+          ondblclick: () => wt.head && host.select(wt.head)
+        },
+        icon('worktree', 'ic-worktree'),
+        h('span', { class: 'label' }, label),
+        h('span', { class: 'spacer' }),
+        wt.head
+          ? h(
+              'button',
+              {
+                class: 'node-action',
+                title: 'Go to its HEAD commit',
+                onclick: (event: MouseEvent) => {
+                  event.stopPropagation()
+                  host.select(wt.head!)
+                },
+                ondblclick: (event: MouseEvent) => event.stopPropagation()
+              },
+              icon('locate')
+            )
+          : null
+      )
+    )
+  }
+  const worktrees = (refs.worktrees ?? []).filter((r) => matches(r.branch ?? '') || matches(r.path))
+  if (worktrees.length && group('worktrees', 'Worktrees', 0, worktrees.length)) {
+    for (const wt of worktrees) worktreeLeaf(wt, 1)
   }
 
   container.replaceChildren(...rows)

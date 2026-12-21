@@ -51,6 +51,8 @@ export const api = {
   selectionFiles: (root: string, hashes: string[]): Promise<{ files: FileChange[] }> =>
     orca.plugin.request('selection.files', { root, hashes }, LONG),
   dirty: (root: string): Promise<{ files: string[] }> => orca.plugin.request('repo.dirty', { root }),
+  openWorktree: (root: string, path: string): Promise<{ ok: boolean; reason?: string }> =>
+    orca.plugin.request('worktree.open', { root, path }),
   pushCheck: (root: string, remote?: string, remoteBranch?: string): Promise<PushPlan> =>
     orca.plugin.request('push.check', { root, ...(remote ? { remote } : {}), ...(remoteBranch ? { remoteBranch } : {}) }, LONG),
   patch: (root: string, hashes: string[], path?: string, overwrite = false): Promise<PatchResult> =>
